@@ -10,7 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -56,14 +56,14 @@ public class FillAxeMod {
                 positions[0] = clickedPos;
                 positions[1] = null;
                 playerSelections.put(playerId, positions);
-                event.getEntity().sendSystemMessage(
-                    Component.literal("§aПервая точка зафиксирована [" + formatPos(clickedPos) + "]")
+                event.getEntity().displayClientMessage(
+                    Component.literal("§aПервая точка зафиксирована [" + formatPos(clickedPos) + "]"), false
                 );
             } else {
                 positions[1] = clickedPos;
                 playerSelections.put(playerId, positions);
-                event.getEntity().sendSystemMessage(
-                    Component.literal("§aВторая точка зафиксирована [" + formatPos(clickedPos) + "]")
+                event.getEntity().displayClientMessage(
+                    Component.literal("§aВторая точка зафиксирована [" + formatPos(clickedPos) + "]"), false
                 );
             }
 
@@ -79,7 +79,6 @@ public class FillAxeMod {
             SharedSuggestionProvider.suggestResource(BuiltInRegistries.BLOCK.keySet(), builder);
 
         event.getDispatcher().register(Commands.literal("fillaxe")
-            .requires(source -> source.hasPermission(2))
             .executes(context -> {
                 if (!(context.getSource().getEntity() instanceof ServerPlayer player)) {
                     return 0;
@@ -92,7 +91,7 @@ public class FillAxeMod {
                 axe.set(DataComponents.CUSTOM_NAME, Component.literal("§6Топор заполнения"));
 
                 player.getInventory().add(axe);
-                player.sendSystemMessage(Component.literal("§eВы получили специальный деревянный топор!"));
+                player.displayClientMessage(Component.literal("§eВы получили специальный деревянный топор!"), false);
                 return 1;
             })
             .then(Commands.literal("fill")
@@ -107,20 +106,20 @@ public class FillAxeMod {
 
                         BlockPos[] positions = playerSelections.get(player.getUUID());
                         if (positions == null || positions[0] == null || positions[1] == null) {
-                            player.sendSystemMessage(Component.literal("§cСначала выделите две точки топором!"));
+                            player.displayClientMessage(Component.literal("§cСначала выделите две точки топором!"), false);
                             return 0;
                         }
 
-                        ResourceLocation blockId = ResourceLocation.tryParse(blockInput);
+                        Identifier blockId = Identifier.tryParse(blockInput);
                         if (blockId == null || !BuiltInRegistries.BLOCK.containsKey(blockId)) {
-                            player.sendSystemMessage(Component.literal("§cНеизвестный блок: " + blockInput));
+                            player.displayClientMessage(Component.literal("§cНеизвестный блок: " + blockInput), false);
                             return 0;
                         }
 
                         Block block = BuiltInRegistries.BLOCK.getValue(blockId);
                         int filledCount = fillArea(level, positions[0], positions[1], block);
 
-                        player.sendSystemMessage(Component.literal("§aЗаполнено блоков: " + filledCount));
+                        player.displayClientMessage(Component.literal("§aЗаполнено блоков: " + filledCount), false);
                         return 1;
                     })
                 )
@@ -133,7 +132,7 @@ public class FillAxeMod {
                     return 0;
                 }
                 playerSelections.remove(player.getUUID());
-                player.sendSystemMessage(Component.literal("§eМетки успешно удалены."));
+                player.displayClientMessage(Component.literal("§eМетки успешно удалены."), false);
                 return 1;
             })
         );
