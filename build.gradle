@@ -21,6 +21,10 @@ minecraft {
 repositories {
     mavenCentral()
     maven {
+        name = 'Mojang'
+        url = uri('https://' + 'libraries.minecraft.net')
+    }
+    maven {
         name = 'MinecraftForge'
         url = uri('https://' + 'maven.minecraftforge.net')
     }
