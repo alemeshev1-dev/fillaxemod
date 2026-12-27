@@ -19,12 +19,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.lang.invoke.MethodHandles;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -36,13 +37,13 @@ public class FillAxeMod {
     private static final Map<UUID, BlockPos[]> playerSelections = new HashMap<>();
 
     public FillAxeMod() {
-        MinecraftForge.EVENT_BUS.register(this);
+        BusGroup.DEFAULT.register(MethodHandles.lookup(), this);
     }
 
     @SubscribeEvent
-    public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+    public boolean onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (event.getLevel().isClientSide() || event.getHand() != InteractionHand.MAIN_HAND) {
-            return;
+            return false;
         }
 
         ItemStack heldItem = event.getItemStack();
@@ -67,8 +68,9 @@ public class FillAxeMod {
             }
 
             event.setCancellationResult(InteractionResult.SUCCESS);
-            event.setCanceled(true);
+            return true;
         }
+        return false;
     }
 
     @SubscribeEvent
@@ -79,7 +81,9 @@ public class FillAxeMod {
         event.getDispatcher().register(Commands.literal("fillaxe")
             .requires(source -> source.hasPermission(2))
             .executes(context -> {
-                ServerPlayer player = context.getSource().getPlayerOrThrow();
+                if (!(context.getSource().getEntity() instanceof ServerPlayer player)) {
+                    return 0;
+                }
                 ItemStack axe = new ItemStack(Items.WOODEN_AXE);
 
                 CompoundTag tag = new CompoundTag();
@@ -95,7 +99,9 @@ public class FillAxeMod {
                 .then(Commands.argument("block", StringArgumentType.greedyString())
                     .suggests(blockSuggestions)
                     .executes(context -> {
-                        ServerPlayer player = context.getSource().getPlayerOrThrow();
+                        if (!(context.getSource().getEntity() instanceof ServerPlayer player)) {
+                            return 0;
+                        }
                         ServerLevel level = context.getSource().getLevel();
                         String blockInput = StringArgumentType.getString(context, "block").trim();
 
@@ -123,7 +129,9 @@ public class FillAxeMod {
 
         event.getDispatcher().register(Commands.literal("deletemark")
             .executes(context -> {
-                ServerPlayer player = context.getSource().getPlayerOrThrow();
+                if (!(context.getSource().getEntity() instanceof ServerPlayer player)) {
+                    return 0;
+                }
                 playerSelections.remove(player.getUUID());
                 player.sendSystemMessage(Component.literal("§eМетки успешно удалены."));
                 return 1;
