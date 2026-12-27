@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[61,)"
+license="MIT"
+
+[[mods]]
+modId="fillaxe"
+version="1.0.0"
+displayName="FillAxe Mod"
+description='''
+Выделение области деревянным топором и заполнение блоками.
+'''
+
+[[dependencies.fillaxe]]
+modId="forge"
+mandatory=true
+versionRange="[61,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.fillaxe]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.21.11,1.22)"
+ordering="NONE"
+side="BOTH"
