@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
@@ -26,15 +27,19 @@ import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.lang.invoke.MethodHandles;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @Mod(FillAxeMod.MOD_ID)
 public class FillAxeMod {
     public static final String MOD_ID = "fillaxe";
     private static final String CUSTOM_TAG = "is_fill_axe";
+    private static final int MAX_UNDO_HISTORY = 10;
+
     private static final Map<UUID, BlockPos[]> playerSelections = new HashMap<>();
+    private static final Map<UUID, Deque<UndoSnapshot>> undoHistory = new HashMap<>();
+
+    // Снимок состояния блоков до заливки
+    private record UndoSnapshot(ServerLevel level, Map<BlockPos, BlockState> previousBlocks) {}
 
     public FillAxeMod() {
         BusGroup.DEFAULT.register(MethodHandles.lookup(), this);
@@ -117,12 +122,35 @@ public class FillAxeMod {
                         }
 
                         Block block = BuiltInRegistries.BLOCK.getValue(blockId);
-                        int filledCount = fillArea(level, positions[0], positions[1], block);
+                        int filledCount = fillArea(player.getUUID(), level, positions[0], positions[1], block);
 
                         player.displayClientMessage(Component.literal("§aЗаполнено блоков: " + filledCount), false);
                         return 1;
                     })
                 )
+            )
+            // Новая команда /fillaxe undo
+            .then(Commands.literal("undo")
+                .executes(context -> {
+                    if (!(context.getSource().getEntity() instanceof ServerPlayer player)) {
+                        return 0;
+                    }
+                    Deque<UndoSnapshot> history = undoHistory.get(player.getUUID());
+                    if (history == null || history.isEmpty()) {
+                        player.displayClientMessage(Component.literal("§cНет действий для отмены!"), false);
+                        return 0;
+                    }
+
+                    UndoSnapshot lastAction = history.pop();
+                    int restoredCount = 0;
+                    for (Map.Entry<BlockPos, BlockState> entry : lastAction.previousBlocks().entrySet()) {
+                        lastAction.level().setBlock(entry.getKey(), entry.getValue(), 3);
+                        restoredCount++;
+                    }
+
+                    player.displayClientMessage(Component.literal("§eОтменено! Восстановлено блоков: " + restoredCount), false);
+                    return 1;
+                })
             )
         );
 
@@ -150,7 +178,7 @@ public class FillAxeMod {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 
-    private int fillArea(ServerLevel level, BlockPos pos1, BlockPos pos2, Block block) {
+    private int fillArea(UUID playerId, ServerLevel level, BlockPos pos1, BlockPos pos2, Block block) {
         int minX = Math.min(pos1.getX(), pos2.getX());
         int minY = Math.min(pos1.getY(), pos2.getY());
         int minZ = Math.min(pos1.getZ(), pos2.getZ());
@@ -158,15 +186,29 @@ public class FillAxeMod {
         int maxY = Math.max(pos1.getY(), pos2.getY());
         int maxZ = Math.max(pos1.getZ(), pos2.getZ());
 
+        Map<BlockPos, BlockState> savedBlocks = new HashMap<>();
+        BlockState newState = block.defaultBlockState();
         int count = 0;
+
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
-                    level.setBlock(new BlockPos(x, y, z), block.defaultBlockState(), 3);
+                    BlockPos currentPos = new BlockPos(x, y, z);
+                    // Сохраняем старый блок в снимок перед заменой
+                    savedBlocks.put(currentPos, level.getBlockState(currentPos));
+                    level.setBlock(currentPos, newState, 3);
                     count++;
                 }
             }
         }
+
+        // Добавляем снимок в стек истории (не более 10 последних действий)
+        Deque<UndoSnapshot> history = undoHistory.computeIfAbsent(playerId, k -> new ArrayDeque<>());
+        if (history.size() >= MAX_UNDO_HISTORY) {
+            history.removeLast();
+        }
+        history.push(new UndoSnapshot(level, savedBlocks));
+
         return count;
     }
 }
